@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5th Stage Lecture To-Do Tracker — MMC64</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .lecture-row {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .progress-fill {
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .toast-enter {
+      animation: toastSlideUp 0.2s ease-out forwards;
+    }
+    @keyframes toastSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">5th Stage Lecture Tracker</h1>
+          <div class="flex items-center gap-2 flex-wrap">
+            <p class="text-xs text-slate-500 truncate">MMC64 Telegram Channels &middot; Synced Dec 18, 2026</p>
+            <span id="save-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+              <span id="save-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span id="save-status-text">Auto-save on</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-notices" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
+          <i data-lucide="megaphone" class="w-4 h-4"></i>
+          <span>Exam Notices</span>
+        </button>
+        <button id="btn-add-task" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Task</span>
+        </button>
+        <button id="btn-backup" type="button" title="Backup or Restore Progress" class="inline-flex items-center justify-center p-1.5 sm:px-2.5 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="hard-drive-download" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-copy-summary" type="button" title="Copy Remaining Checklist" class="inline-flex items-center justify-center p-1.5 sm:px-2.5 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-reset" type="button" title="Reset Progress" class="inline-flex items-center justify-center p-1.5 sm:px-2.5 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Overall Progress Strip -->
+    <div class="max-w-5xl mx-auto px-4 pb-3">
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-3 text-xs sm:text-sm">
+            <span class="font-semibold text-slate-800"><span id="stat-done">0</span> / <span id="stat-total">0</span> lectures done</span>
+            <span class="text-slate-300">|</span>
+            <span class="text-slate-600"><span id="stat-remaining" class="font-medium text-slate-800">0</span> remaining</span>
+            <span class="hidden sm:inline text-slate-300">|</span>
+            <span class="hidden sm:inline text-slate-600"><span id="stat-subjects-done" class="font-medium text-emerald-700">0</span>/10 subjects finished</span>
+          </div>
+          <span id="stat-percent" class="text-sm font-bold text-indigo-600">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="overall-progress-bar" class="progress-fill h-full bg-indigo-600 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-4 space-y-4">
+    <!-- Subject Pills -->
+    <section aria-label="Filter by subject">
+      <div id="subject-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+    </section>
+
+    <!-- Search & Status Filters -->
+    <section class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+      <div class="relative flex-1">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="search-input" type="text" placeholder="Search lectures, doctors, or topics (e.g. Epilepsy, Cornea, PCOS)..." class="w-full pl-9 pr-9 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+        <button id="btn-clear-search" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="status-filters" class="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
+        <button type="button" data-status="all" class="status-btn flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-lg transition">All</button>
+        <button type="button" data-status="remaining" class="status-btn flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-lg transition">Remaining</button>
+        <button type="button" data-status="completed" class="status-btn flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-lg transition">Done</button>
+        <button type="button" data-status="priority" class="status-btn flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-lg transition inline-flex items-center justify-center gap-1">
+          <i data-lucide="star" class="w-3.5 h-3.5"></i>
+          <span>Starred</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Subject Cards Container -->
+    <section id="subjects-container" class="space-y-4 pb-10"></section>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden bg-white border border-slate-200 rounded-2xl p-10 text-center">
+      <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="inbox" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-sm font-semibold text-slate-800">No matching lectures found</h3>
+      <p class="text-xs text-slate-500 mt-1">Try clearing your search or switching the status filter.</p>
+      <button id="btn-reset-filters" type="button" class="mt-4 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">Reset Filters</button>
+    </div>
+  </main>
+
+  <!-- Exam Notices Modal -->
+  <div id="modal-notices" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="megaphone" class="w-5 h-5 text-amber-600"></i>
+          <h2 class="text-base font-bold text-slate-900">5th Stage Notices &amp; Exam Formats</h2>
+        </div>
+        <button type="button" data-close-modal="modal-notices" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3 text-sm text-slate-700">
+        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+          <div class="font-semibold text-indigo-950 text-xs uppercase tracking-wide mb-1">Medicine Exam Format (Dec 17)</div>
+          <p class="text-xs sm:text-sm text-indigo-900"><strong>60 MCQs total</strong> &mdash; more than half on <strong>Neurology (~34 MCQs)</strong>, and the remaining ~26 MCQs split roughly equally between Rheumatology and Hematology.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+          <div class="font-semibold text-amber-950 text-xs uppercase tracking-wide mb-1">OB/GYN Deferred Exams (Dec 16)</div>
+          <p class="text-xs sm:text-sm text-amber-900">Clinical deferred exam on <strong>Sunday at 8:30 AM</strong> in the OSCE halls. Midterm deferred exam is <strong>MCQ</strong>.</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="font-semibold text-slate-900 text-xs uppercase tracking-wide">Pediatrics &amp; Radiology Formats (Dec 14–15)</div>
+          <ul class="list-disc pl-4 space-y-1 text-xs sm:text-sm text-slate-700">
+            <li><strong>Pediatrics:</strong> Regular exam is <strong>MCQ</strong>; deferred exam is <strong>essay</strong>. Sessions A &amp; B students asked to send clinical exam questions to admins.</li>
+            <li><strong>Radiology:</strong> Regular exam is <strong>MCQ</strong>; deferred exam is <strong>essay</strong>.</li>
+            <li><strong>Admin Notices (Dec 14):</strong> Listed students for tuition discounts should visit Accounts within 2 days; election of 20 students per stage for student forum.</li>
+          </ul>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+          <div class="font-semibold text-slate-900 text-xs uppercase tracking-wide">Schedule &amp; Extra Resources</div>
+          <ul class="list-disc pl-4 space-y-1 text-xs sm:text-sm text-slate-700">
+            <li><strong>Dec 13:</strong> No clinical sessions on Monday and Wednesday.</li>
+            <li><strong>Dec 12:</strong> Psychiatry lectures merged for both groups (no Tuesday Psychiatry lectures).</li>
+            <li><strong>MMC STATION (@hadv65, Dec 18):</strong> Free ECG course + question bank posted (following the ABG course).</li>
+            <li><strong>Pediatrics Note:</strong> Pinned Message #2 (Neonatology) was not expanded during sync &mdash; add any extra Neonatology lectures via <em>+ Add Task</em> if needed.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+        <button type="button" data-close-modal="modal-notices" class="px-4 py-1.5 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Task Modal -->
+  <div id="modal-add" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Add Custom Lecture or Task</h2>
+        <button type="button" data-close-modal="modal-add" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-add-task" class="p-5 space-y-4">
+        <div>
+          <label for="input-subject" class="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+          <select id="input-subject" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"></select>
+        </div>
+        <div>
+          <label for="input-title" class="block text-xs font-semibold text-slate-700 mb-1">Lecture / Task Title</label>
+          <input id="input-title" type="text" required placeholder="e.g. Neonatology Lecture 1, Review Past MCQs..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="input-note" class="block text-xs font-semibold text-slate-700 mb-1">Optional Note / File</label>
+          <input id="input-note" type="text" placeholder="e.g. High yield, watch recording..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modal-add" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition">Add to List</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="modal-reset" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Reset Study Progress?</h2>
+          <p class="text-xs text-slate-500">This clears all checked boxes and stars. Custom tasks will be kept.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button type="button" data-close-modal="modal-reset" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button id="btn-confirm-reset" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl bg-rose-600 text-white hover:bg-rose-700">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup & Restore Modal -->
+  <div id="modal-backup" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="hard-drive-download" class="w-5 h-5 text-indigo-600"></i>
+          <h2 class="text-base font-bold text-slate-900">Auto-Save &amp; Backup</h2>
+        </div>
+        <button type="button" data-close-modal="modal-backup" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm text-slate-700">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+          <div class="font-semibold text-slate-800">Automatic Saving Status</div>
+          <p id="backup-storage-info" class="text-slate-600">Your checked lectures, starred topics, custom tasks, and filters save automatically on every click.</p>
+        </div>
+        <button id="btn-download-html" type="button" class="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>Download Standalone Website (.html)</span>
+        </button>
+        <p class="text-[11px] text-slate-500 -mt-2">Open the downloaded file directly in Chrome, Safari, or Edge so your progress auto-saves permanently across refreshes.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button id="btn-export-json" type="button" class="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Export Backup (.json)</span>
+          </button>
+          <label for="input-import-json" class="cursor-pointer inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Import Backup</span>
+            <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+        <button type="button" data-close-modal="modal-backup" class="px-4 py-1.5 text-sm font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const SUBJECTS = [
+      {
+        id: 'medicine',
+        name: 'Medicine',
+        channel: 'MMC64| MEDICINE',
+        color: 'indigo',
+        examNote: '60 MCQs total: >50% Neurology (~34 MCQs), remaining ~26 split between Rheumatology & Haematology. 33 files in scope.',
+        excluded: [
+          'Coma lectures',
+          'Osteoarthritis (Osteoarthritis_…d_MCQ copy.pdf)',
+          'Inflammatory muscle disease & MTCD (myositis and mi…ease 2.pptx.pdf)',
+          'Systemic sclerosis and Sjogren syndrome (Rheumatology Medicine L11.pdf)'
+        ],
+        items: [
+          // Rheumatology (7)
+          { id: 'med-r1', group: 'Rheumatology (7)', title: 'Anatomy and physiology', tag: 'Noted' },
+          { id: 'med-r2', group: 'Rheumatology (7)', title: 'Rheumatoid arthritis', tag: 'Noted' },
+          { id: 'med-r3', group: 'Rheumatology (7)', title: 'Rheumatological Investigations', tag: 'Noted' },
+          { id: 'med-r4', group: 'Rheumatology (7)', title: 'Management of rheumatoid arthritis', tag: 'Noted' },
+          { id: 'med-r5', group: 'Rheumatology (7)', title: 'Spondyloarthropathies 1', tag: 'Noted' },
+          { id: 'med-r6', group: 'Rheumatology (7)', title: 'Spondyloarthropathies 2', tag: 'Noted' },
+          { id: 'med-r7', group: 'Rheumatology (7)', title: 'SLE', tag: 'Noted' },
+          // Neurology (18)
+          { id: 'med-n1', group: 'Neurology (18 — ~34 MCQs)', title: 'Anatomy and physiology', tag: 'Noted' },
+          { id: 'med-n2', group: 'Neurology (18 — ~34 MCQs)', title: 'Investigations', tag: 'Noted' },
+          { id: 'med-n3', group: 'Neurology (18 — ~34 MCQs)', title: 'Headache 1', tag: 'Noted' },
+          { id: 'med-n4', group: 'Neurology (18 — ~34 MCQs)', title: 'Headache 2', tag: 'Noted, Comparison' },
+          { id: 'med-n5', group: 'Neurology (18 — ~34 MCQs)', title: 'Epilepsy 1', tag: 'Noted' },
+          { id: 'med-n6', group: 'Neurology (18 — ~34 MCQs)', title: 'Epilepsy 2', tag: 'Noted' },
+          { id: 'med-n7', group: 'Neurology (18 — ~34 MCQs)', title: 'Epilepsy 3', tag: 'Noted' },
+          { id: 'med-n8', group: 'Neurology (18 — ~34 MCQs)', title: 'Stroke 1', tag: 'Noted' },
+          { id: 'med-n9', group: 'Neurology (18 — ~34 MCQs)', title: 'Stroke 2', tag: 'Noted' },
+          { id: 'med-n10', group: 'Neurology (18 — ~34 MCQs)', title: 'Subarachnoid hemorrhage', tag: 'Annotated Dec 17' },
+          { id: 'med-n11', group: 'Neurology (18 — ~34 MCQs)', title: 'CNS infections 1', tag: 'Noted' },
+          { id: 'med-n12', group: 'Neurology (18 — ~34 MCQs)', title: 'CNS infections 2', tag: 'Noted' },
+          { id: 'med-n13', group: 'Neurology (18 — ~34 MCQs)', title: 'CNS infections 3', tag: 'Noted' },
+          { id: 'med-n14', group: 'Neurology (18 — ~34 MCQs)', title: 'Multiple sclerosis 1', tag: 'Noted' },
+          { id: 'med-n15', group: 'Neurology (18 — ~34 MCQs)', title: 'Multiple sclerosis 2', tag: 'Noted' },
+          { id: 'med-n16', group: 'Neurology (18 — ~34 MCQs)', title: 'Parkinson disease', tag: 'PPT, PDF, Noted' },
+          { id: 'med-n17', group: 'Neurology (18 — ~34 MCQs)', title: 'Other movement disorders', tag: 'PPT, PDF Noted' },
+          { id: 'med-n18', group: 'Neurology (18 — ~34 MCQs)', title: 'Neurodegenerative diseases of CNS', tag: 'Noted' },
+          // Haematology (8)
+          { id: 'med-h1', group: 'Haematology (8)', title: 'Introduction', tag: 'Noted' },
+          { id: 'med-h2', group: 'Haematology (8)', title: 'IDA (Iron Deficiency Anemia)', tag: 'Noted' },
+          { id: 'med-h3', group: 'Haematology (8)', title: 'Haemolytic anemia 1', tag: 'Noted' },
+          { id: 'med-h4', group: 'Haematology (8)', title: 'Haemolytic anemia 2', tag: 'Noted' },
+          { id: 'med-h5', group: 'Haematology (8)', title: 'Haemolytic anemia 3 (Hemoglobinopathies / Thalassemia)', tag: 'Dec 16 PDF' },
+          { id: 'med-h6', group: 'Haematology (8)', title: 'Haemolytic anemia 4', tag: 'Noted' },
+          { id: 'med-h7', group: 'Haematology (8)', title: 'Acute leukemia', tag: 'Noted' },
+          { id: 'med-h8', group: 'Haematology (8)', title: 'Myelodysplastic syndromes (MDS)', tag: 'Dec 8 & 10 PDFs' }
+        ]
+      },
+      {
+        id: 'surgery',
+        name: 'Surgery',
+        channel: 'MMC64| SURGERY',
+        color: 'rose',
+        examNote: 'All posted lectures included. Pelvic Fractures counts as 2 lectures. For Neurosurgery, do not rely only on slides (mostly images) — use voice recordings & full notes.',
+        excluded: [],
+        items: [
+          { id: 'sur-th1', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Introduction', tag: '' },
+          { id: 'sur-th2', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Pleural diseases 1', tag: '' },
+          { id: 'sur-th3', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Pleural diseases 2', tag: '' },
+          { id: 'sur-th4', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Pleural diseases 3', tag: '' },
+          { id: 'sur-th5', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Benign and malignant lung tumours', tag: '' },
+          { id: 'sur-th6', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Chest trauma', tag: '' },
+          { id: 'sur-th7', group: 'Thoracic Surgery (Dr. Ziad Tariq)', title: 'Chest trauma / mediastinum and thoracic incisions', tag: '' },
+          { id: 'sur-io1', group: 'Intro to Orthopaedic (Dr. Omar Riyadh)', title: 'Intro to Orthopaedic — Lecture 1', tag: '' },
+          { id: 'sur-io2', group: 'Intro to Orthopaedic (Dr. Omar Riyadh)', title: 'Intro to Orthopaedic — Lecture 2', tag: '' },
+          { id: 'sur-io3', group: 'Intro to Orthopaedic (Dr. Omar Riyadh)', title: 'Metabolic bone disease', tag: 'Dec 8 PDF' },
+          { id: 'sur-ft1', group: 'Fractures & Trauma (Dr. Yaqdhan)', title: 'Fractures & Trauma — Introduction 1', tag: '' },
+          { id: 'sur-ft2', group: 'Fractures & Trauma (Dr. Yaqdhan)', title: 'Fractures & Trauma — Introduction 2', tag: '' },
+          { id: 'sur-ft3', group: 'Fractures & Trauma (Dr. Yaqdhan)', title: 'Fractures & Trauma — Introduction 3', tag: '' },
+          { id: 'sur-ft4', group: 'Fractures & Trauma (Dr. Yaqdhan)', title: 'Fractures & Trauma — Introduction 4', tag: '' },
+          { id: 'sur-tr1', group: 'Trauma (Dr. Mudathir)', title: 'Trauma — Lecture 1', tag: '' },
+          { id: 'sur-tr2', group: 'Trauma (Dr. Mudathir)', title: 'Trauma — Lecture 2', tag: '' },
+          { id: 'sur-ult1', group: 'Upper Limb Trauma (Dr. Saher)', title: 'Upper Limb Trauma — Lecture 1', tag: '' },
+          { id: 'sur-ult2', group: 'Upper Limb Trauma (Dr. Saher)', title: 'Upper Limb Trauma — Lecture 2', tag: '' },
+          { id: 'sur-ult3', group: 'Upper Limb Trauma (Dr. Saher)', title: 'Upper Limb Trauma — Lecture 3', tag: '' },
+          { id: 'sur-ult4', group: 'Upper Limb Trauma (Dr. Saher)', title: 'Upper Limb Trauma — Lecture 4', tag: '' },
+          { id: 'sur-ult5', group: 'Upper Limb Trauma (Dr. Saher)', title: 'Upper Limb Trauma — Lecture 5', tag: '' },
+          { id: 'sur-ult6', group: 'Upper Limb Trauma (Dr. Saher)', title: 'Upper Limb Trauma — Lecture 6', tag: '' },
+          { id: 'sur-ulo1', group: 'Upper Limb Orthopaedic (Dr. Saher)', title: 'Upper Limb Orthopaedic — Lecture 1', tag: 'Combined 1-3 PDF' },
+          { id: 'sur-ulo2', group: 'Upper Limb Orthopaedic (Dr. Saher)', title: 'Upper Limb Orthopaedic — Lecture 2', tag: 'Combined 1-3 PDF' },
+          { id: 'sur-ulo3', group: 'Upper Limb Orthopaedic (Dr. Saher)', title: 'Upper Limb Orthopaedic — Lecture 3', tag: 'Combined 1-3 PDF' },
+          { id: 'sur-ulo4', group: 'Upper Limb Orthopaedic (Dr. Saher)', title: 'Upper Limb Orthopaedic — Lecture 4', tag: 'Noted' },
+          { id: 'sur-ulo5', group: 'Upper Limb Orthopaedic (Dr. Saher)', title: 'Upper Limb Orthopaedic — Lecture 5', tag: 'Noted' },
+          { id: 'sur-art1', group: 'Arterial, Infection, Tumors & Pelvis', title: 'Arterial Diseases — Lecture 1 (Dr. Ziad Tariq)', tag: '' },
+          { id: 'sur-inf1', group: 'Arterial, Infection, Tumors & Pelvis', title: 'Infection — Lecture 1 (Dr. Muthanna)', tag: '' },
+          { id: 'sur-inf2', group: 'Arterial, Infection, Tumors & Pelvis', title: 'Infection — Lecture 2 (Dr. Muthanna)', tag: '' },
+          { id: 'sur-bt1', group: 'Arterial, Infection, Tumors & Pelvis', title: 'Bone Tumors — Lecture 1 (Dr. Muthanna)', tag: '' },
+          { id: 'sur-bt2', group: 'Arterial, Infection, Tumors & Pelvis', title: 'Bone Tumors — Lecture 2 (Dr. Muthanna)', tag: '' },
+          { id: 'sur-pel1', group: 'Arterial, Infection, Tumors & Pelvis', title: 'Pelvic Fractures — Lec 1+2 (Dr. Muthanna)', tag: 'Worth 2 Lectures' },
+          { id: 'sur-ns1', group: 'Neurosurgery (Dr. Yasser Taqa)', title: 'Head trauma (use full transcript/notes)', tag: 'Audio + Notes' },
+          { id: 'sur-ns2', group: 'Neurosurgery (Dr. Yasser Taqa)', title: 'Spine trauma', tag: 'Audio + Notes' },
+          { id: 'sur-ns3', group: 'Neurosurgery (Dr. Yasser Taqa)', title: 'Intracranial infection', tag: 'Audio + Notes' }
+        ]
+      },
+      {
+        id: 'obgyn',
+        name: 'OB/GYN',
+        channel: 'MMC64| OBESTETRIC & GYNECOLOGY',
+        color: 'pink',
+        examNote: 'All 25 lectures included. Deferred clinical exam Sunday 8:30 AM (OSCE halls); deferred midterm is MCQ. Review Nov 19 quiz questions.',
+        excluded: [],
+        items: [
+          { id: 'ob-1', group: 'Gynecology Lectures (25)', title: '1. Embryology of female genital tract', tag: 'PPTX, Noted' },
+          { id: 'ob-2', group: 'Gynecology Lectures (25)', title: '2. Disorders of sex development 1', tag: 'PPTX, Noted' },
+          { id: 'ob-3', group: 'Gynecology Lectures (25)', title: '3. Disorders of sex development 2', tag: 'PPTX, Noted' },
+          { id: 'ob-4', group: 'Gynecology Lectures (25)', title: '4. Mullarian duct disorders', tag: 'PPTX, Noted' },
+          { id: 'ob-5', group: 'Gynecology Lectures (25)', title: '5. Imperforated hymen', tag: 'PPTX, Noted' },
+          { id: 'ob-6', group: 'Gynecology Lectures (25)', title: '6. Childhood gynecological disorders 1', tag: 'Noted' },
+          { id: 'ob-7', group: 'Gynecology Lectures (25)', title: '7. Childhood gynecological disorders 2', tag: 'Noted' },
+          { id: 'ob-8', group: 'Gynecology Lectures (25)', title: '8. Puberty disorders 1', tag: 'Noted' },
+          { id: 'ob-9', group: 'Gynecology Lectures (25)', title: '9. Puberty disorders 2', tag: 'Noted' },
+          { id: 'ob-10', group: 'Gynecology Lectures (25)', title: '10. Dysmenorrhoea & PMS', tag: 'Noted' },
+          { id: 'ob-11', group: 'Gynecology Lectures (25)', title: '11. Primary amenorrhea', tag: 'Dec 11 PDF' },
+          { id: 'ob-12', group: 'Gynecology Lectures (25)', title: '12. Secondary amenorrhea', tag: 'Dec 11 PDF' },
+          { id: 'ob-13', group: 'Gynecology Lectures (25)', title: '13. Abnormal uterine bleeding 1', tag: 'Noted' },
+          { id: 'ob-14', group: 'Gynecology Lectures (25)', title: '14. Abnormal uterine bleeding 2', tag: 'Noted' },
+          { id: 'ob-15', group: 'Gynecology Lectures (25)', title: '15. Abnormal uterine bleeding 3', tag: 'Nov 19 PDF' },
+          { id: 'ob-16', group: 'Gynecology Lectures (25)', title: '16. Infection in gynaecology 1', tag: 'Noted' },
+          { id: 'ob-17', group: 'Gynecology Lectures (25)', title: '17. Infection in gynaecology 2 (Pelvic inflammatory)', tag: 'Noted' },
+          { id: 'ob-18', group: 'Gynecology Lectures (25)', title: '18. Infection in gynaecology 3', tag: 'Noted' },
+          { id: 'ob-19', group: 'Gynecology Lectures (25)', title: '19. Infection in gynaecology 4', tag: 'Noted' },
+          { id: 'ob-20', group: 'Gynecology Lectures (25)', title: '20. Infertility 1', tag: 'Dec 4 PDF' },
+          { id: 'ob-21', group: 'Gynecology Lectures (25)', title: '21. Infertility 2', tag: 'Dec 4 PDF' },
+          { id: 'ob-22', group: 'Gynecology Lectures (25)', title: '22. ART (Assisted Reproductive Technology)', tag: 'Dec 10 PDF' },
+          { id: 'ob-23', group: 'Gynecology Lectures (25)', title: '23. PCOS / PMOS', tag: 'Dec 10 PDF' },
+          { id: 'ob-24', group: 'Gynecology Lectures (25)', title: '24. Hirsutism & virilism', tag: 'Dec 16 PDF' },
+          { id: 'ob-25', group: 'Gynecology Lectures (25)', title: '25. Endometriosis', tag: 'Dec 16 PDF' },
+          { id: 'ob-q', group: 'Practice', title: 'Review Nov 19 quiz questions (both groups)', tag: 'Quiz' }
+        ]
+      },
+      {
+        id: 'pediatrics',
+        name: 'Pediatrics',
+        channel: 'MMC64| PEDIATRIC',
+        color: 'sky',
+        examNote: 'Regular midterm is MCQ (deferred is essay). Pinned Index #1 shows 50 MCQs (1.2 pts each). Use Dec 8 doctor PDFs for UTI/VUR & Nephrotic Syndrome. Pinned Message #2 (Neonatology) was not expanded.',
+        excluded: [
+          'Rheumatic fever (excluded from exam)',
+          'Dec 13 CKD & AKI/HUS PowerPoints (note: do not rely on these PPTs)',
+          'Dec 16 week lectures (NOT included in exam)'
+        ],
+        items: [
+          { id: 'ped-1', group: 'Pinned Index #1 (Exam Breakdown)', title: 'History & Examination', tag: '~3–4 MCQs' },
+          { id: 'ped-2', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Infant feeding', tag: '~3–4 MCQs' },
+          { id: 'ped-3', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Rickets', tag: '~3–4 MCQs' },
+          { id: 'ped-4', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Sustainable development goals', tag: 'Recording' },
+          { id: 'ped-5', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Developmental milestones 1', tag: '~9–12 MCQs total' },
+          { id: 'ped-6', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Developmental milestones 2', tag: '~9–12 MCQs total' },
+          { id: 'ped-7', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Developmental milestones 3', tag: '~9–12 MCQs total' },
+          { id: 'ped-8', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Poisoning 1', tag: '~5–7 MCQs total' },
+          { id: 'ped-9', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Poisoning 2', tag: '~5–7 MCQs total' },
+          { id: 'ped-10', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Faltering growth / Failure to thrive', tag: '~5–7 MCQs' },
+          { id: 'ped-11', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Allergy', tag: '~5–6 MCQs' },
+          { id: 'ped-12', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Genetics 1', tag: '~9–12 MCQs total' },
+          { id: 'ped-13', group: 'Pinned Index #1 (Exam Breakdown)', title: 'Genetics 2', tag: '~9–12 MCQs total' },
+          { id: 'ped-r1', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'GIT 4 (GIT4.pdf)', tag: 'Nov 16' },
+          { id: 'ped-r2', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'Acyanotic congenital heart disease', tag: 'Nov 26' },
+          { id: 'ped-r3', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'Cyanotic CHD', tag: 'Nov 26' },
+          { id: 'ped-r4', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'Congestive Heart Failure', tag: 'Dec 1' },
+          { id: 'ped-r5', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'Myocarditis', tag: 'Dec 1' },
+          { id: 'ped-r6', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'SBE (Subacute Bacterial Endocarditis — RF excluded)', tag: 'Dec 1' },
+          { id: 'ped-r7', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'UTI and VUR (2026 Doctor PDF)', tag: 'Relied-on File' },
+          { id: 'ped-r8', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'Nephrotic syndrome (2026 Doctor PDF)', tag: 'Relied-on File' },
+          { id: 'ped-r9', group: 'Recent 5th-Stage Files (Nov 16 – Dec 8)', title: 'Proteinuria', tag: 'Dec 6' }
+        ]
+      },
+      {
+        id: 'psychiatry',
+        name: 'Psychiatry',
+        channel: 'MMC64| PSYCHIATRIC',
+        color: 'violet',
+        examNote: '17 files in scope (first 2 lectures cancelled by Dr. Safiyya). Lectures merged for both groups (no Tuesday lectures).',
+        excluded: [
+          '1. Classification of psychiatric disorders (Cancelled)',
+          '2. Perceptual disorders (Cancelled)'
+        ],
+        items: [
+          { id: 'psy-3', group: 'Midterm Lectures (17)', title: '3. Anxiety disorders', tag: 'Noted' },
+          { id: 'psy-4', group: 'Midterm Lectures (17)', title: '4. Phobic anxiety', tag: 'Noted' },
+          { id: 'psy-5', group: 'Midterm Lectures (17)', title: '5. Panic disorders', tag: 'Noted' },
+          { id: 'psy-6', group: 'Midterm Lectures (17)', title: '6. OCD', tag: 'Noted' },
+          { id: 'psy-7', group: 'Midterm Lectures (17)', title: '7. Hoarding', tag: 'Noted' },
+          { id: 'psy-8', group: 'Midterm Lectures (17)', title: '8. Trichotillomania', tag: 'Noted' },
+          { id: 'psy-9', group: 'Midterm Lectures (17)', title: '9. Body dysmorphic disorders', tag: 'Noted' },
+          { id: 'psy-10', group: 'Midterm Lectures (17)', title: '10. Illness anxiety', tag: 'Noted' },
+          { id: 'psy-11', group: 'Midterm Lectures (17)', title: '11. Reaction to stressful experiences', tag: 'Noted' },
+          { id: 'psy-12', group: 'Midterm Lectures (17)', title: '12. Adjustment disorders', tag: 'Noted' },
+          { id: 'psy-13', group: 'Midterm Lectures (17)', title: '13. PTSD', tag: 'Noted' },
+          { id: 'psy-14', group: 'Midterm Lectures (17)', title: '14. Biology of PTSD', tag: 'Noted' },
+          { id: 'psy-15', group: 'Midterm Lectures (17)', title: '15. Eating disorders', tag: 'Noted' },
+          { id: 'psy-16', group: 'Midterm Lectures (17)', title: '16. FNSD 1', tag: 'Noted' },
+          { id: 'psy-17', group: 'Midterm Lectures (17)', title: '17. FNSD 2', tag: 'Noted' },
+          { id: 'psy-18', group: 'Midterm Lectures (17)', title: '18. Malingering & Factitious Disorder', tag: 'Noted' },
+          { id: 'psy-19', group: 'Midterm Lectures (17)', title: '19. Impulse control disorders', tag: 'Dec 13' },
+          { id: 'psy-q', group: 'Practice', title: 'Solve Psychiatry.pdf practice questions (Dr. Safiyya)', tag: 'With Solutions' }
+        ]
+      },
+      {
+        id: 'dermatology',
+        name: 'Dermatology',
+        channel: 'MMC64| DERMATOLOGY',
+        color: 'amber',
+        examNote: 'All 13 lectures included. Note high-yield points in Fungal 1 (Sporotrichosis, Malassezia obtusa, Wood\'s lamp 365 nm).',
+        excluded: [],
+        items: [
+          { id: 'derm-1', group: 'All Exam Lectures (13)', title: '1. Anatomy and physiology of skin', tag: 'Noted' },
+          { id: 'derm-2', group: 'All Exam Lectures (13)', title: '2. Diagnosis of skin diseases', tag: 'Noted' },
+          { id: 'derm-3', group: 'All Exam Lectures (13)', title: '3. Bacterial infection 1 (Pyodermas)', tag: 'Noted' },
+          { id: 'derm-4', group: 'All Exam Lectures (13)', title: '4. Bacterial infection 2 (Toxin-Mediated)', tag: 'Noted' },
+          { id: 'derm-5', group: 'All Exam Lectures (13)', title: '5. Bacterial infection 3 (Mycobacterial)', tag: 'Noted' },
+          { id: 'derm-6', group: 'All Exam Lectures (13)', title: '6. Viral infection 1 (Dr. Safwan)', tag: 'Noted' },
+          { id: 'derm-7', group: 'All Exam Lectures (13)', title: '7. Viral infection 2 (Dr. Safwan)', tag: 'Noted' },
+          { id: 'derm-8', group: 'All Exam Lectures (13)', title: '8. Viral infection 3 (Dr. Safwan)', tag: 'Noted' },
+          { id: 'derm-9', group: 'All Exam Lectures (13)', title: '9. Fungal infection 1 (Sporotrichosis, Malassezia, Wood\'s lamp)', tag: 'Focused Qs' },
+          { id: 'derm-10', group: 'All Exam Lectures (13)', title: '10. Fungal infection 2', tag: 'Noted' },
+          { id: 'derm-11', group: 'All Exam Lectures (13)', title: '11. Parasitic infections (Infestations)', tag: 'Noted' },
+          { id: 'derm-12', group: 'All Exam Lectures (13)', title: '12. Eczema 1 (Dr. Anfal)', tag: 'Dec 15' },
+          { id: 'derm-13', group: 'All Exam Lectures (13)', title: '13. Eczema 2 (Dr. Anfal / Dermatitis)', tag: 'Dec 15' }
+        ]
+      },
+      {
+        id: 'ent',
+        name: 'ENT',
+        channel: 'MMC64| ENT',
+        color: 'teal',
+        examNote: 'All 13 lectures included across Nose (3), Larynx (3), Ear (4), and Pharynx (3).',
+        excluded: [],
+        items: [
+          { id: 'ent-n1', group: 'Nose (3)', title: 'Nose 1', tag: 'Noted' },
+          { id: 'ent-n2', group: 'Nose (3)', title: 'Nose 2 (Dr. Haitham Alnori)', tag: 'Noted' },
+          { id: 'ent-n3', group: 'Nose (3)', title: 'Nose 3 — Inflammation', tag: 'Noted' },
+          { id: 'ent-l1', group: 'Larynx (3)', title: 'Larynx 1 (edited 2026-2027)', tag: 'Noted' },
+          { id: 'ent-l2', group: 'Larynx (3)', title: 'Larynx 2', tag: 'Noted' },
+          { id: 'ent-l3', group: 'Larynx (3)', title: 'Larynx 3', tag: 'Noted' },
+          { id: 'ent-e1', group: 'Ear (4)', title: 'Ear 1', tag: 'Noted' },
+          { id: 'ent-e2', group: 'Ear (4)', title: 'Ear 2', tag: 'Noted' },
+          { id: 'ent-e3', group: 'Ear (4)', title: 'Ear 3', tag: 'Noted' },
+          { id: 'ent-e4', group: 'Ear (4)', title: 'Ear 4', tag: 'Noted' },
+          { id: 'ent-p1', group: 'Pharynx (3)', title: 'Pharynx 1 — Anatomy & Physiology', tag: 'Noted' },
+          { id: 'ent-p2', group: 'Pharynx (3)', title: 'Pharynx 2', tag: 'Noted' },
+          { id: 'ent-p3', group: 'Pharynx (3)', title: 'Pharynx 3', tag: 'Dec 14' }
+        ]
+      },
+      {
+        id: 'radiology',
+        name: 'Radiology',
+        channel: 'MMC64| RADIOLOGY',
+        color: 'cyan',
+        examNote: 'All 13 lectures included (Regular: MCQ, Deferred: Essay). Check Dr. Hadeel\'s annotated 1.pdf–5.pdf (do not skip the last image slide in 5.pdf) & Lec.11 annotated.',
+        excluded: [],
+        items: [
+          { id: 'rad-1', group: 'Thoracic & Mediastinum (6)', title: '1. Thoracic radiology 1', tag: 'Noted' },
+          { id: 'rad-2', group: 'Thoracic & Mediastinum (6)', title: '2. Thoracic radiology 2', tag: 'Noted' },
+          { id: 'rad-3', group: 'Thoracic & Mediastinum (6)', title: '3. Thoracic radiology 3', tag: 'Noted' },
+          { id: 'rad-4', group: 'Thoracic & Mediastinum (6)', title: '4. Thoracic radiology 4', tag: 'Noted' },
+          { id: 'rad-5', group: 'Thoracic & Mediastinum (6)', title: '5. Cardiac radiology', tag: 'Noted' },
+          { id: 'rad-6', group: 'Thoracic & Mediastinum (6)', title: '6. Mediastinum', tag: 'Noted' },
+          { id: 'rad-7', group: 'CT & Brain MRI (4)', title: '7. CT 1 (annotated with highlighted MCQs)', tag: 'Highlighted MCQs' },
+          { id: 'rad-8', group: 'CT & Brain MRI (4)', title: '8. CT 2', tag: 'Noted' },
+          { id: 'rad-9', group: 'CT & Brain MRI (4)', title: '9. CT 3', tag: 'Noted' },
+          { id: 'rad-10', group: 'CT & Brain MRI (4)', title: '10. MRI of the brain', tag: 'Noted' },
+          { id: 'rad-11', group: 'Renal (3)', title: '11. Renal 1 — Introduction to techniques (Lec.11 annotated)', tag: 'Annotated' },
+          { id: 'rad-12', group: 'Renal (3)', title: '12. Renal 2 — Urinary tract disorders', tag: 'Noted' },
+          { id: 'rad-13', group: 'Renal (3)', title: '13. Renal 3 — Congenital urinary tract', tag: 'Dec 14' },
+          { id: 'rad-extra', group: 'Annotated Review', title: 'Review Dr. Hadeel\'s 1.pdf–5.pdf (incl. last slide of 5.pdf)', tag: 'High Yield' }
+        ]
+      },
+      {
+        id: 'ophthalmology',
+        name: 'Ophthalmology',
+        channel: 'MMC64| OPHTHALMOLOGY',
+        color: 'emerald',
+        examNote: 'All 13 lectures included in the exam.',
+        excluded: [],
+        items: [
+          { id: 'oph-1', group: 'All Exam Lectures (13)', title: '1. Eyelid 1', tag: 'Noted' },
+          { id: 'oph-2', group: 'All Exam Lectures (13)', title: '2. Eyelid 2', tag: 'Noted' },
+          { id: 'oph-3', group: 'All Exam Lectures (13)', title: '3. Conjunctiva 1', tag: '' },
+          { id: 'oph-4', group: 'All Exam Lectures (13)', title: '4. Conjunctiva 2', tag: '' },
+          { id: 'oph-5', group: 'All Exam Lectures (13)', title: '5. Cornea 1', tag: 'Noted' },
+          { id: 'oph-6', group: 'All Exam Lectures (13)', title: '6. Cornea 2', tag: 'Noted' },
+          { id: 'oph-7', group: 'All Exam Lectures (13)', title: '7. Cornea 3', tag: '' },
+          { id: 'oph-8', group: 'All Exam Lectures (13)', title: '8. Lens 1', tag: 'Nov 11' },
+          { id: 'oph-9', group: 'All Exam Lectures (13)', title: '9. Strabismus 1', tag: 'Nov 20 & 27' },
+          { id: 'oph-10', group: 'All Exam Lectures (13)', title: '10. Strabismus 2', tag: 'Nov 27' },
+          { id: 'oph-11', group: 'All Exam Lectures (13)', title: '11. Retina 1 (Dr. Alaa / 2026 PDF)', tag: 'Noted' },
+          { id: 'oph-12', group: 'All Exam Lectures (13)', title: '12. Retina 2', tag: 'Dec 16' },
+          { id: 'oph-13', group: 'All Exam Lectures (13)', title: '13. Uvea (Uveal tract)', tag: 'Dec 7' }
+        ]
+      },
+      {
+        id: 'family_medicine',
+        name: 'Family Medicine',
+        channel: 'MMC64| FAMILIY MEDICINE',
+        color: 'blue',
+        examNote: '10 lectures included in the exam (per Dec 17 post). Includes OSCE slides QuizBot (15 Qs) and Group A5/A8 OSCE stations.',
+        excluded: [
+          '4Somatization FM.pdf (Dec 17)',
+          'Dr. Ruqayya\'s lecture from the previous week'
+        ],
+        items: [
+          { id: 'fm-1', group: 'Posted Lectures', title: 'Oct 9 Lecture PDF (2_5352607231772763858.pdf)', tag: 'Oct 9' },
+          { id: 'fm-2', group: 'Posted Lectures', title: 'Principles of Family Medicine', tag: 'Oct 15' },
+          { id: 'fm-3', group: 'Posted Lectures', title: 'Fever', tag: 'Oct 23' },
+          { id: 'fm-4', group: 'Posted Lectures', title: 'LBP (Low Back Pain)', tag: 'Nov 5' },
+          { id: 'fm-5', group: 'Posted Lectures', title: 'Consultation and Management', tag: 'Nov 11' },
+          { id: 'fm-6', group: 'Posted Lectures', title: 'Headache', tag: 'Nov 12' },
+          { id: 'fm-7', group: 'Posted Lectures', title: 'Counseling in Family Medicine', tag: 'Nov 19' },
+          { id: 'fm-8', group: 'Posted Lectures', title: 'Dizziness', tag: 'Dec 3' },
+          { id: 'fm-9', group: 'Posted Lectures', title: 'Red eye', tag: 'Dec 3' },
+          { id: 'fm-osce', group: 'OSCE Practice', title: 'Family Medicine OSCE QuizBot (15 Qs) & Group A5/A8 Stations', tag: 'QuizBot' }
+        ]
+      }
+    ];
+
+    const COLOR_MAP = {
+      indigo: { badge: 'bg-indigo-100 text-indigo-800', bar: 'bg-indigo-600', ring: 'border-indigo-200', dot: 'bg-indigo-500' },
+      rose: { badge: 'bg-rose-100 text-rose-800', bar: 'bg-rose-600', ring: 'border-rose-200', dot: 'bg-rose-500' },
+      pink: { badge: 'bg-pink-100 text-pink-800', bar: 'bg-pink-600', ring: 'border-pink-200', dot: 'bg-pink-500' },
+      sky: { badge: 'bg-sky-100 text-sky-800', bar: 'bg-sky-600', ring: 'border-sky-200', dot: 'bg-sky-500' },
+      violet: { badge: 'bg-violet-100 text-violet-800', bar: 'bg-violet-600', ring: 'border-violet-200', dot: 'bg-violet-500' },
+      amber: { badge: 'bg-amber-100 text-amber-800', bar: 'bg-amber-500', ring: 'border-amber-200', dot: 'bg-amber-500' },
+      teal: { badge: 'bg-teal-100 text-teal-800', bar: 'bg-teal-600', ring: 'border-teal-200', dot: 'bg-teal-500' },
+      cyan: { badge: 'bg-cyan-100 text-cyan-800', bar: 'bg-cyan-600', ring: 'border-cyan-200', dot: 'bg-cyan-500' },
+      emerald: { badge: 'bg-emerald-100 text-emerald-800', bar: 'bg-emerald-600', ring: 'border-emerald-200', dot: 'bg-emerald-500' },
+      blue: { badge: 'bg-blue-100 text-blue-800', bar: 'bg-blue-600', ring: 'border-blue-200', dot: 'bg-blue-500' }
+    };
+
+    const STORAGE_KEY = 'mmc64_5th_stage_todo_v1';
+    const IDB_NAME = 'mmc64_lecture_tracker_db';
+    const IDB_STORE = 'progress';
+    const EMBEDDED_STATE = null; /*__EMBEDDED_STATE__*/
+
+    let state = {
+      completed: new Set(),
+      priority: new Set(),
+      collapsed: new Set(),
+      customTasks: [],
+      activeSubject: 'all',
+      statusFilter: 'all',
+      searchQuery: '',
+      lastSavedAt: null
+    };
+
+    let storageMode = 'checking';
+
+    function serializeState() {
+      return JSON.stringify({
+        v: 2,
+        completed: Array.from(state.completed),
+        priority: Array.from(state.priority),
+        collapsed: Array.from(state.collapsed),
+        customTasks: state.customTasks,
+        activeSubject: state.activeSubject,
+        statusFilter: state.statusFilter,
+        lastSavedAt: state.lastSavedAt
+      });
+    }
+
+    function applyParsedState(parsed) {
+      if (!parsed || typeof parsed !== 'object') return false;
+      if (Array.isArray(parsed.completed)) state.completed = new Set(parsed.completed);
+      if (Array.isArray(parsed.priority)) state.priority = new Set(parsed.priority);
+      if (Array.isArray(parsed.collapsed)) state.collapsed = new Set(parsed.collapsed);
+      if (Array.isArray(parsed.customTasks)) state.customTasks = parsed.customTasks;
+      if (typeof parsed.activeSubject === 'string') state.activeSubject = parsed.activeSubject;
+      if (typeof parsed.statusFilter === 'string') state.statusFilter = parsed.statusFilter;
+      if (parsed.lastSavedAt) state.lastSavedAt = parsed.lastSavedAt;
+      return true;
+    }
+
+    function updateSaveStatusUI(justSaved) {
+      const badge = document.getElementById('save-status-badge');
+      const dot = document.getElementById('save-status-dot');
+      const text = document.getElementById('save-status-text');
+      const info = document.getElementById('backup-storage-info');
+      if (!badge || !text) return;
+
+      const timeStr = state.lastSavedAt
+        ? new Date(state.lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : null;
+
+      if (storageMode === 'local') {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = justSaved ? `Saved at ${timeStr}` : (timeStr ? `Auto-saved ${timeStr}` : 'Auto-save active');
+        if (info) info.textContent = 'Progress is automatically saved to your browser storage after every change. You can also export a JSON backup anytime to move progress across devices.';
+      } else if (storageMode === 'session') {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200/70';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        text.textContent = justSaved ? `Session saved ${timeStr}` : 'Session auto-save';
+        if (info) info.textContent = 'Progress is auto-saved for this browser session (persistent storage is restricted by your browser). Use Export Backup to keep a permanent copy.';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+        text.textContent = 'Use Backup to save';
+        if (info) info.textContent = 'Browser storage is blocked in this preview. Use Export Backup (.json) below to save your progress and Import Backup to restore it.';
+      }
+    }
+
+    function detectStorage() {
+      try {
+        const testKey = '__mmc64_test__';
+        localStorage.setItem(testKey, '1');
+        localStorage.removeItem(testKey);
+        storageMode = 'local';
+        return;
+      } catch (e) {}
+      try {
+        const testKey = '__mmc64_test__';
+        sessionStorage.setItem(testKey, '1');
+        sessionStorage.removeItem(testKey);
+        storageMode = 'session';
+        return;
+      } catch (e) {}
+      storageMode = 'memory';
+    }
+
+    function encodeHashState() {
+      try {
+        const json = serializeState();
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function decodeHashState(hashStr) {
+      try {
+        if (!hashStr || !hashStr.startsWith('#p=')) return null;
+        let b64 = hashStr.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const json = new TextDecoder().decode(bytes);
+        return JSON.parse(json);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        try {
+          if (!window.indexedDB) return reject(new Error('No IDB'));
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+              req.result.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    function idbSave(serialized) {
+      openIDB().then(db => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(serialized, STORAGE_KEY);
+        } catch (e) {}
+      }).catch(() => {});
+    }
+
+    function idbLoad() {
+      return openIDB().then(db => new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      })).catch(() => null);
+    }
+
+    function pickNewestCandidate(candidates) {
+      let best = null;
+      candidates.forEach(c => {
+        if (!c || typeof c !== 'object') return;
+        const ts = Number(c.lastSavedAt || 0);
+        if (!best || ts > Number(best.lastSavedAt || 0)) best = c;
+      });
+      return best;
+    }
+
+    function loadState() {
+      detectStorage();
+      const candidates = [];
+
+      if (EMBEDDED_STATE && typeof EMBEDDED_STATE === 'object') {
+        candidates.push(EMBEDDED_STATE);
+      }
+
+      const fromHash = decodeHashState(window.location.hash);
+      if (fromHash) candidates.push(fromHash);
+
+      try {
+        const rawLocal = localStorage.getItem(STORAGE_KEY);
+        if (rawLocal) candidates.push(JSON.parse(rawLocal));
+      } catch (e) {}
+
+      try {
+        const rawSession = sessionStorage.getItem(STORAGE_KEY);
+        if (rawSession) candidates.push(JSON.parse(rawSession));
+      } catch (e) {}
+
+      try {
+        if (window.name && window.name.startsWith(STORAGE_KEY + ':')) {
+          candidates.push(JSON.parse(window.name.slice(STORAGE_KEY.length + 1)));
+        }
+      } catch (e) {}
+
+      const best = pickNewestCandidate(candidates);
+      if (best) applyParsedState(best);
+      updateSaveStatusUI(false);
+
+      // Async check IndexedDB for newer persisted progress
+      idbLoad().then(rawIdb => {
+        if (!rawIdb) return;
+        try {
+          const parsed = JSON.parse(rawIdb);
+          const idbTs = Number(parsed.lastSavedAt || 0);
+          const curTs = Number(state.lastSavedAt || 0);
+          if (idbTs > curTs) {
+            applyParsedState(parsed);
+            renderAll();
+            updateSaveStatusUI(false);
+          }
+        } catch (e) {}
+      });
+    }
+
+    function saveState() {
+      state.lastSavedAt = Date.now();
+      const serialized = serializeState();
+      let savedLocal = false;
+      let savedSession = false;
+
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+        savedLocal = true;
+      } catch (e) {}
+
+      try {
+        sessionStorage.setItem(STORAGE_KEY, serialized);
+        savedSession = true;
+      } catch (e) {}
+
+      try {
+        window.name = STORAGE_KEY + ':' + serialized;
+      } catch (e) {}
+
+      idbSave(serialized);
+
+      try {
+        const encoded = encodeHashState();
+        if (encoded && encoded.length < 16000 && window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', '#p=' + encoded);
+        }
+      } catch (e) {}
+
+      if (savedLocal) storageMode = 'local';
+      else if (savedSession) storageMode = 'session';
+      else storageMode = 'memory';
+
+      updateSaveStatusUI(true);
+    }
+
+    function getSubjectItems(subject) {
+      const extras = state.customTasks.filter(t => t.subjectId === subject.id);
+      return [...subject.items, ...extras];
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast-enter pointer-events-auto bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2';
+      el.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      if (window.lucide) window.lucide.createIcons({ nodes: [el] });
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2400);
+    }
+
+    function updateOverallStats() {
+      let total = 0;
+      let done = 0;
+      let subjectsDone = 0;
+
+      SUBJECTS.forEach(subj => {
+        const items = getSubjectItems(subj);
+        const sDone = items.filter(i => state.completed.has(i.id)).length;
+        total += items.length;
+        done += sDone;
+        if (items.length > 0 && sDone === items.length) subjectsDone++;
+      });
+
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById('stat-done').textContent = done;
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-remaining').textContent = total - done;
+      document.getElementById('stat-subjects-done').textContent = subjectsDone;
+      document.getElementById('stat-percent').textContent = `${pct}%`;
+      document.getElementById('overall-progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderSubjectPills() {
+      const container = document.getElementById('subject-pills');
+      const allCount = SUBJECTS.reduce((acc, s) => acc + getSubjectItems(s).length, 0);
+      const allDone = SUBJECTS.reduce((acc, s) => acc + getSubjectItems(s).filter(i => state.completed.has(i.id)).length, 0);
+
+      let html = `
+        <button type="button" data-subject="all" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center gap-1.5 ${
+          state.activeSubject === 'all'
+            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+        }">
+          <span>All Subjects</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] ${state.activeSubject === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${allDone}/${allCount}</span>
+        </button>
+      `;
+
+      SUBJECTS.forEach(subj => {
+        const items = getSubjectItems(subj);
+        const done = items.filter(i => state.completed.has(i.id)).length;
+        const active = state.activeSubject === subj.id;
+        const colors = COLOR_MAP[subj.color] || COLOR_MAP.indigo;
+        const isComplete = items.length > 0 && done === items.length;
+
+        html += `
+          <button type="button" data-subject="${subj.id}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center gap-1.5 ${
+            active
+              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+          }">
+            <span class="w-2 h-2 rounded-full ${isComplete ? 'bg-emerald-500' : colors.dot}"></span>
+            <span>${escapeHtml(subj.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${done}/${items.length}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function renderStatusButtons() {
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        const isActive = btn.dataset.status === state.statusFilter;
+        if (isActive) {
+          btn.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
+          btn.classList.remove('text-slate-600', 'hover:text-slate-900');
+        } else {
+          btn.classList.remove('bg-white', 'text-slate-900', 'shadow-xs');
+          btn.classList.add('text-slate-600', 'hover:text-slate-900');
+        }
+      });
+    }
+
+    function filterItem(item) {
+      const isDone = state.completed.has(item.id);
+      const isStar = state.priority.has(item.id);
+
+      if (state.statusFilter === 'remaining' && isDone) return false;
+      if (state.statusFilter === 'completed' && !isDone) return false;
+      if (state.statusFilter === 'priority' && !isStar) return false;
+
+      if (state.searchQuery.trim() !== '') {
+        const q = state.searchQuery.trim().toLowerCase();
+        const hay = `${item.title} ${item.group || ''} ${item.tag || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }
+
+    function renderSubjects() {
+      const container = document.getElementById('subjects-container');
+      const emptyState = document.getElementById('empty-state');
+      const visibleSubjects = state.activeSubject === 'all'
+        ? SUBJECTS
+        : SUBJECTS.filter(s => s.id === state.activeSubject);
+
+      let html = '';
+      let totalRenderedItems = 0;
+
+      visibleSubjects.forEach(subj => {
+        const allItems = getSubjectItems(subj);
+        const filteredItems = allItems.filter(filterItem);
+
+        // Hide subject when searching/filtering yields 0 items (unless explicitly selected)
+        if (filteredItems.length === 0 && (state.searchQuery.trim() !== '' || state.statusFilter !== 'all')) {
+          return;
+        }
+        totalRenderedItems += filteredItems.length;
+
+        const doneCount = allItems.filter(i => state.completed.has(i.id)).length;
+        const pct = allItems.length > 0 ? Math.round((doneCount / allItems.length) * 100) : 0;
+        const colors = COLOR_MAP[subj.color] || COLOR_MAP.indigo;
+        const isCollapsed = state.collapsed.has(subj.id) && state.activeSubject === 'all' && state.searchQuery.trim() === '';
+        const allDone = allItems.length > 0 && doneCount === allItems.length;
+
+        // Group items
+        const groups = [];
+        const groupMap = new Map();
+        filteredItems.forEach(item => {
+          const gName = item.group || 'Lectures';
+          if (!groupMap.has(gName)) {
+            const arr = [];
+            groupMap.set(gName, arr);
+            groups.push({ name: gName, items: arr });
+          }
+          groupMap.get(gName).push(item);
+        });
+
+        let groupsHtml = '';
+        groups.forEach(g => {
+          const rowsHtml = g.items.map(item => {
+            const checked = state.completed.has(item.id);
+            const starred = state.priority.has(item.id);
+            return `
+              <div class="lecture-row flex items-center gap-3 px-3.5 py-2.5 border-b border-slate-100 last:border-b-0 ${checked ? 'bg-slate-50/70' : 'hover:bg-slate-50'}">
+                <button type="button" data-action="toggle-item" data-id="${item.id}" aria-label="Toggle ${escapeHtml(item.title)}" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                  checked
+                    ? 'bg-emerald-500 border-emerald-500 text-white'
+                    : 'bg-white border-slate-300 hover:border-indigo-500 text-transparent'
+                }">
+                  <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+                </button>
+                <div data-action="toggle-item" data-id="${item.id}" class="flex-1 min-w-0 cursor-pointer select-none">
+                  <span class="text-sm ${checked ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(item.title)}</span>
+                  ${item.tag ? `<span class="ml-2 inline-block px-2 py-0.5 text-[10px] font-medium rounded-full ${checked ? 'bg-slate-100 text-slate-400' : 'bg-slate-100 text-slate-600'}">${escapeHtml(item.tag)}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-action="toggle-star" data-id="${item.id}" title="Star as high priority" class="p-1 rounded-lg transition ${
+                    starred ? 'text-amber-500 bg-amber-50' : 'text-slate-300 hover:text-amber-400 hover:bg-slate-100'
+                  }">
+                    <i data-lucide="star" class="w-4 h-4 ${starred ? 'fill-amber-400' : ''}"></i>
+                  </button>
+                  ${item.custom ? `
+                    <button type="button" data-action="delete-custom" data-id="${item.id}" title="Delete custom task" class="p-1 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          groupsHtml += `
+            <div>
+              <div class="px-4 py-1.5 bg-slate-50 border-y border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                <span>${escapeHtml(g.name)}</span>
+                <span>${g.items.filter(i => state.completed.has(i.id)).length}/${g.items.length}</span>
+              </div>
+              <div class="divide-y divide-slate-100">${rowsHtml}</div>
+            </div>
+          `;
+        });
+
+        const excludedHtml = subj.excluded && subj.excluded.length > 0 ? `
+          <details class="border-t border-slate-100 bg-rose-50/40">
+            <summary class="px-4 py-2 text-xs font-medium text-rose-700 cursor-pointer select-none flex items-center gap-1.5 hover:bg-rose-50/70">
+              <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+              <span>Excluded from Midterm (${subj.excluded.length}) — Do not study</span>
+            </summary>
+            <ul class="px-9 pb-3 pt-1 list-disc text-xs text-rose-800/90 space-y-1">
+              ${subj.excluded.map(ex => `<li>${escapeHtml(ex)}</li>`).join('')}
+            </ul>
+          </details>
+        ` : '';
+
+        html += `
+          <article class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+            <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <button type="button" data-action="toggle-collapse" data-subject="${subj.id}" class="flex items-center gap-2.5 text-left min-w-0 flex-1 group">
+                <span class="p-1 rounded-lg text-slate-400 group-hover:bg-slate-100 group-hover:text-slate-700 transition">
+                  <i data-lucide="${isCollapsed ? 'chevron-right' : 'chevron-down'}" class="w-4 h-4"></i>
+                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-base font-bold text-slate-900">${escapeHtml(subj.name)}</h2>
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full ${colors.badge}">${doneCount}/${allItems.length}</span>
+                    ${allDone ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-800">Completed</span>` : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-400 truncate">${escapeHtml(subj.channel)}</p>
+                </div>
+              </button>
+
+              <div class="flex items-center gap-2.5">
+                <div class="hidden sm:flex items-center gap-2 w-28">
+                  <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="progress-fill h-full ${allDone ? 'bg-emerald-500' : colors.bar} rounded-full" style="width: ${pct}%"></div>
+                  </div>
+                  <span class="text-xs font-semibold text-slate-600 w-8 text-right">${pct}%</span>
+                </div>
+                <button type="button" data-action="toggle-subject-all" data-subject="${subj.id}" class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+                  ${allDone ? 'Uncheck all' : 'Check all'}
+                </button>
+              </div>
+            </div>
+
+            ${!isCollapsed ? `
+              <div class="px-4 pb-3">
+                <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 flex items-start gap-2">
+                  <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0"></i>
+                  <span>${escapeHtml(subj.examNote)}</span>
+                </div>
+              </div>
+              <div>${groupsHtml}</div>
+              ${excludedHtml}
+            ` : ''}
+          </article>
+        `;
+      });
+
+      if (totalRenderedItems === 0 && (state.searchQuery.trim() !== '' || state.statusFilter !== 'all')) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        container.innerHTML = html;
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderAll() {
+      updateOverallStats();
+      renderSubjectPills();
+      renderStatusButtons();
+      renderSubjects();
+    }
+
+    function populateSubjectSelect() {
+      const sel = document.getElementById('input-subject');
+      sel.innerHTML = SUBJECTS.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function copyRemainingChecklist() {
+      const lines = ['5th Stage Midterm Remaining Lectures (MMC64)'];
+      let count = 0;
+      SUBJECTS.forEach(subj => {
+        const remaining = getSubjectItems(subj).filter(i => !state.completed.has(i.id));
+        if (remaining.length === 0) return;
+        lines.push(`\n## ${subj.name} (${remaining.length} left)`);
+        remaining.forEach(item => {
+          count++;
+          lines.push(`- [ ] ${item.title}${item.tag ? ` (${item.tag})` : ''}`);
+        });
+      });
+
+      const text = count === 0 ? 'All 5th Stage lectures completed!' : lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Remaining checklist copied!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Remaining checklist copied!');
+      } catch (e) {
+        showToast('Could not copy checklist');
+      }
+      ta.remove();
+    }
+
+    // Event Listeners
+    document.getElementById('subject-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-subject]');
+      if (!btn) return;
+      state.activeSubject = btn.dataset.subject;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('status-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-status]');
+      if (!btn) return;
+      state.statusFilter = btn.dataset.status;
+      saveState();
+      renderAll();
+    });
+
+    const searchInput = document.getElementById('search-input');
+    const clearSearchBtn = document.getElementById('btn-clear-search');
+    searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      clearSearchBtn.classList.toggle('hidden', state.searchQuery.length === 0);
+      renderSubjects();
+    });
+    clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      renderSubjects();
+      searchInput.focus();
+    });
+
+    document.getElementById('btn-reset-filters').addEventListener('click', () => {
+      state.activeSubject = 'all';
+      state.statusFilter = 'all';
+      state.searchQuery = '';
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      renderAll();
+    });
+
+    document.getElementById('subjects-container').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const action = target.dataset.action;
+
+      if (action === 'toggle-item') {
+        const id = target.dataset.id;
+        if (state.completed.has(id)) state.completed.delete(id);
+        else state.completed.add(id);
+        saveState();
+        renderAll();
+      } else if (action === 'toggle-star') {
+        const id = target.dataset.id;
+        if (state.priority.has(id)) state.priority.delete(id);
+        else state.priority.add(id);
+        saveState();
+        renderAll();
+      } else if (action === 'delete-custom') {
+        const id = target.dataset.id;
+        state.customTasks = state.customTasks.filter(t => t.id !== id);
+        state.completed.delete(id);
+        state.priority.delete(id);
+        saveState();
+        renderAll();
+        showToast('Custom task removed');
+      } else if (action === 'toggle-collapse') {
+        const sid = target.dataset.subject;
+        if (state.collapsed.has(sid)) state.collapsed.delete(sid);
+        else state.collapsed.add(sid);
+        saveState();
+        renderSubjects();
+      } else if (action === 'toggle-subject-all') {
+        const sid = target.dataset.subject;
+        const subj = SUBJECTS.find(s => s.id === sid);
+        if (!subj) return;
+        const items = getSubjectItems(subj);
+        const allDone = items.every(i => state.completed.has(i.id));
+        items.forEach(i => {
+          if (allDone) state.completed.delete(i.id);
+          else state.completed.add(i.id);
+        });
+        saveState();
+        renderAll();
+        showToast(allDone ? `Cleared ${subj.name}` : `Marked all ${subj.name} done!`);
+      }
+    });
+
+    document.getElementById('btn-notices').addEventListener('click', () => openModal('modal-notices'));
+    document.getElementById('btn-add-task').addEventListener('click', () => {
+      if (state.activeSubject !== 'all') {
+        document.getElementById('input-subject').value = state.activeSubject;
+      }
+      openModal('modal-add');
+      document.getElementById('input-title').focus();
+    });
+    document.getElementById('btn-backup').addEventListener('click', () => {
+      updateSaveStatusUI(false);
+      openModal('modal-backup');
+    });
+    document.getElementById('btn-download-html').addEventListener('click', () => {
+      saveState();
+      const snapshot = serializeState().replace(/</g, '\\u003c');
+      let docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      docHtml = docHtml.replace(
+        /const EMBEDDED_STATE = [\s\S]*?; \/\*__EMBEDDED_STATE__\*\//,
+        `const EMBEDDED_STATE = ${snapshot}; /*__EMBEDDED_STATE__*/`
+      );
+      const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fifth_stage_lecture_todo.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Standalone website downloaded!');
+    });
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      saveState();
+      const blob = new Blob([serializeState()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '5th_stage_lecture_progress.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Backup file downloaded');
+    });
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!applyParsedState(parsed)) throw new Error('Invalid backup');
+          saveState();
+          renderAll();
+          closeModal('modal-backup');
+          showToast('Progress restored from backup');
+        } catch (err) {
+          showToast('Invalid backup file');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById('btn-copy-summary').addEventListener('click', copyRemainingChecklist);
+    document.getElementById('btn-reset').addEventListener('click', () => openModal('modal-reset'));
+
+    document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+      state.completed.clear();
+      state.priority.clear();
+      saveState();
+      closeModal('modal-reset');
+      renderAll();
+      showToast('Study progress reset');
+    });
+
+    document.getElementById('form-add-task').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const subjectId = document.getElementById('input-subject').value;
+      const title = document.getElementById('input-title').value.trim();
+      const tag = document.getElementById('input-note').value.trim();
+      if (!title) return;
+
+      state.customTasks.push({
+        id: 'custom-' + Date.now(),
+        subjectId,
+        group: 'Custom Tasks',
+        title,
+        tag: tag || 'Custom',
+        custom: true
+      });
+      saveState();
+      document.getElementById('input-title').value = '';
+      document.getElementById('input-note').value = '';
+      closeModal('modal-add');
+      renderAll();
+      showToast('Task added to your list');
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+
+    ['modal-notices', 'modal-add', 'modal-reset', 'modal-backup'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) closeModal(id);
+      });
+    });
+
+    window.addEventListener('beforeunload', () => saveState());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') saveState();
+    });
+
+    // Init
+    loadState();
+    populateSubjectSelect();
+    renderAll();
+  </script>
+</body>
+</html>
